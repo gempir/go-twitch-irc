@@ -493,6 +493,58 @@ func TestCanHandleBadEmoteMessage(t *testing.T) {
 	}
 }
 
+func TestEmoteParsingEdgeCases(t *testing.T) {
+	tests := []struct {
+		name           string
+		message        string
+		expectedEmotes []Emote
+	}{
+		{
+			name:    "Two emotes",
+			message: "@badge-info=subscriber/53;badges=broadcaster/1,subscriber/48,partner/1;color=#CC44FF;display-name=pajlada;emotes=80481:6-10/93547:12-19;flags=;id=6259eb39-48c7-452e-889c-e9305f08cdb7;mod=0;room-id=11148817;subscriber=1;tmi-sent-ts=1589641611227;turbo=0;user-id=11148817;user-type= :pajlada!pajlada@pajlada.tmi.twitch.tv PRIVMSG #pajlada :-tags pajaW pajaCool",
+			expectedEmotes: []Emote{
+				{Name: "pajaW", ID: "80481", Count: 1},
+				{Name: "pajaCool", ID: "93547", Count: 1},
+			},
+		},
+		{
+			name:    "Bit emote and normal emote",
+			message: "@badge-info=subscriber/53;badges=broadcaster/1,subscriber/48,partner/1;color=#CC44FF;display-name=pajlada;emotes=80481:16-20/496:22-23/emotesv2_56124b6ee48c47778de1a922e93d7848:6-14;flags=;id=63cac648-b4ed-42d5-925e-8baa50dcd9bf;mod=0;room-id=11148817;subscriber=1;tmi-sent-ts=1589641615436;turbo=0;user-id=11148817;user-type= :pajlada!pajlada@pajlada.tmi.twitch.tv PRIVMSG #pajlada :-tags pajaPants pajaW :D",
+			expectedEmotes: []Emote{
+				{Name: "pajaW", ID: "80481", Count: 1},
+				{Name: ":D", ID: "496", Count: 1},
+				{Name: "pajaPants", ID: "emotesv2_56124b6ee48c47778de1a922e93d7848", Count: 1},
+			},
+		},
+		{
+			name:           "No emotes (unredeemed)",
+			message:        "@badge-info=subscriber/53;badges=broadcaster/1,subscriber/48,partner/1;color=#CC44FF;display-name=pajlada;emotes=;flags=;id=86391c31-9efb-4ca8-86d9-79adf54c59f7;mod=0;room-id=11148817;subscriber=1;tmi-sent-ts=1589641624819;turbo=0;user-id=11148817;user-type= :pajlada!pajlada@pajlada.tmi.twitch.tv PRIVMSG #pajlada :-tags pajaW_BW",
+			expectedEmotes: []Emote{},
+		},
+		{
+			name:    "Channel point emote",
+			message: "@badge-info=subscriber/53;badges=broadcaster/1,subscriber/48,partner/1;color=#CC44FF;display-name=pajlada;emotes=300653550_TK:6-17;flags=;id=3dd37dd4-3a2c-423c-8862-2051a05e8ac2;mod=0;room-id=11148817;subscriber=1;tmi-sent-ts=1589641641791;turbo=0;user-id=11148817;user-type= :pajlada!pajlada@pajlada.tmi.twitch.tv PRIVMSG #pajlada :-tags pajaAngry_TK",
+			expectedEmotes: []Emote{
+				{Name: "pajaAngry_TK", ID: "300653550_TK", Count: 1},
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			message := ParseMessage(tt.message)
+			privateMessage := message.(*PrivateMessage)
+
+			assertIntsEqual(t, len(tt.expectedEmotes), len(privateMessage.Emotes))
+			for i, expectedEmote := range tt.expectedEmotes {
+				assertStringsEqual(t, expectedEmote.ID, privateMessage.Emotes[i].ID)
+				assertStringsEqual(t, expectedEmote.Name, privateMessage.Emotes[i].Name)
+				assertIntsEqual(t, expectedEmote.Count, privateMessage.Emotes[i].Count)
+			}
+		})
+	}
+}
+
 func TestCanParseBitsMessage(t *testing.T) {
 	testMessage := "@badges=bits/5000;bits=5000;color=#007EFF;display-name=FletcherCodes;emotes=;flags=;id=405c4ccb-7d69-4a57-ac16-292e72ba288b;mod=0;room-id=408892348;subscriber=0;tmi-sent-ts=1551478518354;turbo=0;user-id=269899575;user-type= :fletchercodes!fletchercodes@fletchercodes.tmi.twitch.tv PRIVMSG #clippyassistant :showlove5000 Chew your food slower... it's healthier"
 
